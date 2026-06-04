@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Numerical Analysis &middot; Interpolation, Splines &amp; Quadrature</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;0,800;1,400&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script id="MathJax-script" async src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root{
+  --berry:#FC4C4E;
+  --berry-deep:#C81E36;
+  --berry-dark:#8E1228;
+  --berry-soft:#FFD2D3;
+  --berry-mist:#FFF1F1;
+  --ink:#2A1116;
+  --ink-soft:#6B4248;
+  --paper:#FFFAFA;
+  --line:#F6C9CC;
+  --code-bg:#241016;
+  --code-fg:#FFE3E4;
+  --ok:#168A5E;
+  --warn:#D9822B;
+  --bad:#C81E36;
+  --plot-f:#168A5E;     /* function curve */
+  --plot-p:#FC4C4E;     /* approximation curve */
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{font-family:'Outfit',sans-serif;background:var(--ink);color:var(--ink);overflow:hidden;}
+#deck{position:fixed;inset:0;}
+.slide{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:4rem 5.5rem 5rem;
+  background:radial-gradient(125% 125% at 0% 0%, var(--berry-mist) 0%, var(--paper) 46%), var(--paper);
+  opacity:0;visibility:hidden;transform:translateY(22px) scale(.993);
+  transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1),visibility 0s linear .55s;
+  overflow:hidden;
+}
+.slide.active{opacity:1;visibility:visible;transform:none;transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1),visibility 0s;}
+.slide.active .reveal{animation:rise .7s cubic-bezier(.16,1,.3,1) backwards;}
+.slide.active .reveal:nth-child(1){animation-delay:.05s}
+.slide.active .reveal:nth-child(2){animation-delay:.13s}
+.slide.active .reveal:nth-child(3){animation-delay:.21s}
+.slide.active .reveal:nth-child(4){animation-delay:.29s}
+.slide.active .reveal:nth-child(5){animation-delay:.37s}
+.slide.active .reveal:nth-child(6){animation-delay:.45s}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.slide::before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.022'/%3E%3C/svg%3E");
+}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:.74rem;letter-spacing:.3em;text-transform:uppercase;color:var(--berry-deep);font-weight:500;margin-bottom:1rem;}
+h1{font-family:'Spectral',serif;font-weight:800;line-height:1.01;letter-spacing:-.015em;color:var(--ink);}
+h2{font-family:'Spectral',serif;font-weight:600;font-size:2.45rem;line-height:1.08;letter-spacing:-.01em;margin-bottom:1.3rem;color:var(--ink);}
+h3{font-family:'Outfit',sans-serif;font-weight:600;font-size:1.06rem;color:var(--berry-deep);margin-bottom:.5rem;}
+p{font-size:1.03rem;line-height:1.6;color:var(--ink-soft);}
+strong{color:var(--ink);font-weight:600;}
+.slide-head{flex:0 0 auto;margin-bottom:1.5rem;}
+.slide-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;}
+
+footer{position:absolute;left:5.5rem;right:5.5rem;bottom:1.7rem;display:flex;align-items:center;gap:1.4rem;font-family:'JetBrains Mono',monospace;font-size:.74rem;color:var(--ink-soft);}
+.progress{flex:1 1 auto;height:3px;background:var(--berry-soft);border-radius:99px;overflow:hidden;}
+.progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--berry),var(--berry-deep));transition:width .55s cubic-bezier(.16,1,.3,1);}
+.dots{display:flex;gap:.44rem;align-items:center;flex-wrap:wrap;max-width:46%;}
+.dot{width:7px;height:7px;border-radius:99px;background:var(--berry-soft);cursor:pointer;transition:.3s;border:none;padding:0;}
+.dot:hover{transform:scale(1.4);background:var(--berry);}
+.dot.on{background:var(--berry-deep);width:20px;}
+.counter{letter-spacing:.2em;color:var(--berry-deep);font-weight:500;white-space:nowrap;}
+.arrow{position:fixed;bottom:1.25rem;z-index:40;width:42px;height:42px;border-radius:99px;border:1.5px solid var(--line);background:var(--paper);color:var(--berry-deep);cursor:pointer;font-size:1.1rem;display:grid;place-items:center;transition:.25s;}
+.arrow:hover{background:var(--berry);color:#fff;border-color:var(--berry);transform:translateY(-2px);}
+.arrow.prev{right:5.9rem}.arrow.next{right:3.2rem}
+.arrow:disabled{opacity:.3;cursor:default;transform:none;background:var(--paper);color:var(--berry-deep);}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:2.3rem;align-items:start;}
+.three-col{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem;align-items:start;}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:1.45rem 1.55rem;box-shadow:0 1px 0 rgba(200,30,54,.05),0 18px 40px -28px rgba(200,30,54,.45);}
+.card.tint{background:var(--berry-mist);border-color:var(--berry-soft);}
+.card h3{margin-bottom:.65rem;}
+.card p{font-size:.96rem;}
+.card ul{list-style:none;margin-top:.4rem;}
+.card li{font-size:.95rem;line-height:1.5;color:var(--ink-soft);padding-left:1.3rem;position:relative;margin-bottom:.5rem;}
+.card li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border-radius:2px;background:var(--berry);transform:rotate(45deg);}
+.stat-row{display:flex;gap:2.5rem;margin:.4rem 0 .2rem;flex-wrap:wrap;}
+.stat{display:flex;flex-direction:column;}
+.stat b{font-family:'Spectral',serif;font-weight:800;font-size:2.6rem;line-height:1;color:var(--berry-deep);}
+.stat span{font-size:.81rem;color:var(--ink-soft);margin-top:.35rem;max-width:16ch;}
+.pill{display:inline-flex;align-items:center;gap:.4rem;font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;padding:.34rem .7rem;border-radius:99px;background:var(--berry-soft);color:var(--berry-deep);font-weight:500;}
+.pill.ok{background:rgba(22,138,94,.14);color:var(--ok);}
+.pill.bad{background:rgba(200,30,54,.12);color:var(--bad);}
+.math-block{background:#fff;border:1px solid var(--line);border-left:4px solid var(--berry);border-radius:0 14px 14px 0;padding:1rem 1.4rem;margin:.55rem 0;overflow-x:auto;}
+.math-block.center{text-align:center;}
+.fix{display:flex;gap:.9rem;align-items:flex-start;background:var(--berry-mist);border:1px dashed var(--berry-deep);border-radius:14px;padding:.95rem 1.15rem;margin-top:.4rem;}
+.fix .tag{font-family:'JetBrains Mono',monospace;font-size:.64rem;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--berry-deep);padding:.28rem .55rem;border-radius:7px;white-space:nowrap;font-weight:600;margin-top:.1rem;}
+.fix p{font-size:.94rem;color:var(--ink);}
+
+.demo{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:0;}
+.demo-head{display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;background:var(--berry-mist);border-bottom:1px solid var(--line);}
+.demo-head .dotrow{display:flex;gap:.4rem;}
+.demo-head .dotrow i{width:11px;height:11px;border-radius:99px;display:block;}
+.demo-head .fname{font-family:'JetBrains Mono',monospace;font-size:.77rem;color:var(--ink-soft);}
+.run-btn{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.73rem;font-weight:700;letter-spacing:.05em;border:none;background:var(--berry-deep);color:#fff;padding:.44rem .9rem;border-radius:8px;cursor:pointer;transition:.2s;}
+.run-btn:hover{background:var(--berry);transform:translateY(-1px);}
+.code{font-family:'JetBrains Mono',monospace;font-size:.77rem;line-height:1.5;background:var(--code-bg);color:var(--code-fg);padding:1rem 1.25rem;overflow:auto;white-space:pre;flex:1 1 auto;min-height:0;}
+.code .c{color:#a98b91;font-style:italic;}
+.code .k{color:#FF9C9D;}
+.code .s{color:#9FE3C0;}
+.code .n{color:#FFCB91;}
+.code .f{color:#9CC9FF;}
+.out{font-family:'JetBrains Mono',monospace;font-size:.77rem;line-height:1.5;background:#1d0d12;color:#FFE3E4;border-top:1px solid #44232c;padding:.85rem 1.25rem;max-height:150px;overflow:auto;white-space:pre-wrap;}
+.out .ok{color:#74E0AC;}
+.out .muted{color:#b08991;}
+.out .hl{color:#FFCB91;font-weight:700;}
+canvas.plot{background:#fff;border-radius:8px;max-width:100%;}
+
+.table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:.45rem;}
+.table th{text-align:left;font-family:'JetBrains Mono',monospace;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--berry-deep);padding:.5rem .75rem;border-bottom:2px solid var(--berry-soft);}
+.table td{padding:.46rem .75rem;border-bottom:1px solid var(--line);color:var(--ink-soft);}
+.table tr:last-child td{border-bottom:none;}
+.table td.mono{font-family:'JetBrains Mono',monospace;font-size:.85rem;color:var(--ink);}
+.kbd{font-family:'JetBrains Mono',monospace;font-size:.85rem;background:var(--berry-mist);border:1px solid var(--berry-soft);border-radius:6px;padding:.08rem .4rem;color:var(--berry-deep);}
+.note{font-size:.81rem;color:var(--ink-soft);font-style:italic;margin-top:.5rem;}
+.lead{font-size:1.2rem;line-height:1.55;color:var(--ink);max-width:60ch;}
+ul.clean{list-style:none;}
+ul.clean li{font-size:1rem;line-height:1.5;color:var(--ink-soft);padding-left:1.5rem;position:relative;margin-bottom:.65rem;}
+ul.clean li::before{content:"";position:absolute;left:0;top:.58em;width:8px;height:8px;border-radius:2px;background:var(--berry);transform:rotate(45deg);}
+
+.title-slide{justify-content:center;}
+.title-slide h1{font-size:5rem;}
+.title-slide .meta{margin-top:2.1rem;display:flex;gap:2.3rem;flex-wrap:wrap;}
+.title-slide .meta div{display:flex;flex-direction:column;gap:.2rem;}
+.title-slide .meta .lab{font-family:'JetBrains Mono',monospace;font-size:.67rem;letter-spacing:.16em;text-transform:uppercase;color:var(--berry-deep);}
+.title-slide .meta .val{font-size:1rem;color:var(--ink);font-weight:500;}
+.title-deco{position:absolute;right:5rem;top:50%;transform:translateY(-50%);width:300px;height:300px;opacity:.92;}
+
+@media (max-width:1100px){
+  .slide{padding:3rem 3rem 4.5rem;}
+  footer{left:3rem;right:3rem;}
+  .title-slide h1{font-size:3.4rem;}
+  .title-deco{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="deck">
+
+<section class="slide title-slide">
+  <div class="slide-body">
+    <div class="eyebrow reveal">Math 452 / 552 &middot; Numerical Analysis &middot; Spring 2022</div>
+    <h1 class="reveal">Interpolation<br>to Integration</h1>
+    <p class="lead reveal" style="margin-top:1.5rem;">Lagrange polynomials, the Runge phenomenon, cubic splines, Taylor-based differentiation, and Newton&ndash;Cotes quadrature &mdash; with the interpolation curves and quadrature solvers running live in the browser.</p>
+    <div class="meta reveal">
+      <div><span class="lab">Student</span><span class="val">Naomie Bambara</span></div>
+      <div><span class="lab">Course</span><span class="val">Math 452 Numerical Analysis</span></div>
+      <div><span class="lab">Topics</span><span class="val">7 methods &middot; live graphs</span></div>
+      <div><span class="lab">Date</span><span class="val">Spring 2022</span></div>
+    </div>
+  </div>
+  <svg class="title-deco reveal" viewBox="0 0 200 200" fill="none">
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FC4C4E"/><stop offset="1" stop-color="#C81E36"/></linearGradient></defs>
+    <rect x="22" y="22" width="156" height="156" rx="18" stroke="url(#g1)" stroke-width="1.5" opacity=".4"/>
+    <path d="M30 150 C60 60 90 60 100 110 S150 150 170 60" stroke="url(#g1)" stroke-width="2.4" fill="none"/>
+    <circle cx="30" cy="150" r="3.5" fill="#C81E36"/>
+    <circle cx="100" cy="110" r="3.5" fill="#FC4C4E"/>
+    <circle cx="170" cy="60" r="3.5" fill="#FC4C4E"/>
+    <text x="100" y="186" text-anchor="middle" font-family="JetBrains Mono" font-size="8" fill="#C81E36" letter-spacing="2">P(xⱼ) = f(xⱼ)</text>
+  </svg>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Roadmap</div>
+    <h2 class="reveal">Seven problems across approximation theory</h2>
+  </div>
+  <div class="slide-body">
+    <div class="three-col reveal">
+      <div class="card">
+        <h3>Interpolation</h3>
+        <ul>
+          <li><strong>Ex 1.</strong> Lagrange \(P_3\) &amp; error bounds</li>
+          <li><strong>Ex 2.</strong> Runge phenomenon vs. cubic spline</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Splines &amp; Derivatives</h3>
+        <ul>
+          <li><strong>Ex 3.</strong> Clamped spline endpoints</li>
+          <li><strong>Ex 4.</strong> A third-derivative formula</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Quadrature</h3>
+        <ul>
+          <li><strong>Ex 5.</strong> Degree of precision</li>
+          <li><strong>Ex 6.</strong> Newton&ndash;Cotes, \(n=5\)</li>
+          <li><strong>Ex 7.</strong> Adaptive Trapezoidal rule</li>
+        </ul>
+      </div>
+    </div>
+    <div class="fix reveal" style="margin-top:1.7rem;">
+      <span class="tag">How to read this deck</span>
+      <p>Each exercise shows the <strong>problem</strong>, the <strong>worked solution</strong>, and &mdash; where the exam asked for software &mdash; a <strong>live demo</strong>. Press <span class="kbd">Run</span> to plot a curve or solve a linear system right on the slide, reproducing the MATLAB output.</p>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 1 &middot; part (a)</div>
+    <h2 class="reveal">The Lagrange interpolating polynomial \(P_3\)</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>Data for \(f\) on \([0,3]\):</p>
+        <table class="table" style="max-width:280px;">
+          <tr><th>x</th><th>0</th><th>1</th><th>2</th><th>3</th></tr>
+          <tr><td class="mono">f(x)</td><td class="mono">3</td><td class="mono">5</td><td class="mono">3</td><td class="mono">1</td></tr>
+        </table>
+        <p style="margin-top:1rem;">Building \(P_3(x)=\sum_{j=0}^{3}f(x_j)\prod_{i\neq j}\dfrac{x-x_i}{x_j-x_i}\) and simplifying:</p>
+        <div class="math-block center">\[ P_3(x)=\tfrac{2}{3}x^{3}-4x^{2}+\tfrac{16}{3}x+3 \]</div>
+        <p class="note">Verified to pass through all four data points: \(P_3(0,1,2,3)=3,5,3,1\). &check;</p>
+      </div>
+      <div class="reveal">
+        <div class="card tint">
+          <h3>Check the interpolation conditions</h3>
+          <table class="table">
+            <tr><th>x</th><th>\(P_3(x)\)</th><th>target</th></tr>
+            <tr><td class="mono">0</td><td class="mono">3</td><td class="mono">3 &check;</td></tr>
+            <tr><td class="mono">1</td><td class="mono">5</td><td class="mono">5 &check;</td></tr>
+            <tr><td class="mono">2</td><td class="mono">3</td><td class="mono">3 &check;</td></tr>
+            <tr><td class="mono">3</td><td class="mono">1</td><td class="mono">1 &check;</td></tr>
+          </table>
+          <p class="note">A degree-3 polynomial is uniquely determined by four points, so this is <em>the</em> interpolant.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 1 &middot; part (b)(i)</div>
+    <h2 class="reveal">Error bound at a point &mdash; use the max, not the point</h2>
+  </div>
+  <div class="slide-body">
+    <p class="reveal" style="margin-bottom:.9rem;">With \(f(x)=2\sin(\tfrac{\pi}{2}x)+3\), bound the error in \(P_3(0.5)\). The interpolation error formula is</p>
+    <div class="math-block center reveal">\[ E_3(x)=\frac{f^{(4)}(\xi)}{4!}\,(x-0)(x-1)(x-2)(x-3),\qquad \xi\in(0,3). \]</div>
+    <div class="two-col reveal" style="margin-top:.6rem;">
+      <div class="card">
+        <h3>The fourth derivative</h3>
+        <div class="math-block center" style="font-size:.92rem;">\[ f^{(4)}(x)=2\Big(\tfrac{\pi}{2}\Big)^{4}\sin\!\Big(\tfrac{\pi}{2}x\Big) \]</div>
+        <p style="font-size:.94rem;">Because \(\xi\) is unknown, take the <strong>maximum</strong> of \(|f^{(4)}|\) on \([0,3]\). The sine peaks at \(x=1\):</p>
+        <div class="math-block center" style="font-size:.92rem;">\[ \max_{[0,3]}|f^{(4)}|=2\Big(\tfrac{\pi}{2}\Big)^{4}\approx 12.176 \]</div>
+      </div>
+      <div class="card">
+        <h3>The bound vs. the actual error</h3>
+        <p style="font-size:.94rem;">At \(x=0.5\): \((0.5)(-0.5)(-1.5)(-2.5)=-0.9375\), so</p>
+        <div class="math-block center" style="font-size:.9rem;">\[ |E_3(0.5)|\le\frac{12.176}{24}(0.9375)\approx 0.4756 \]</div>
+        <p style="font-size:.94rem;">Actual: \(|f(0.5)-P_3(0.5)|=|4.4142-4.75|\approx 0.3358\).</p>
+        <div class="fix" style="margin-top:.6rem;">
+          <span class="tag">Correction</span>
+          <p>The original plugged \(x=0.5\) into \(f^{(4)}\). The term carries \(f^{(4)}(\xi)\), so you must use the <strong>max</strong> of \(|f^{(4)}|\) over \([0,3]\).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 1 &middot; part (b)(ii)</div>
+    <h2 class="reveal">Error on the whole interval \([0,3]\)</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>Now bound \(|E_3(x)|\) for <em>every</em> \(x\in[0,3]\). Both factors must be maximised:</p>
+        <div class="math-block center" style="font-size:.92rem;">\[ |E_3(x)|\le\frac{\max|f^{(4)}|}{4!}\;\max_{[0,3]}\big|x(x-1)(x-2)(x-3)\big| \]</div>
+        <div class="fix">
+          <span class="tag">Correction</span>
+          <p>The original used \(\tfrac{9}{16}\) for the product. But \(x(x-1)(x-2)(x-3)\) dips to about \(-1\) near \(x\approx2.618\), so its <strong>maximum absolute value is \(1\)</strong>, not \(\tfrac{9}{16}\).</p>
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="card tint">
+          <h3>Putting it together</h3>
+          <div class="math-block center" style="font-size:.92rem;">\[ \max_{[0,3]}\big|x(x-1)(x-2)(x-3)\big|=1 \]</div>
+          <div class="math-block center" style="font-size:.92rem;">\[ |E_3(x)|\le\frac{12.176}{24}\cdot 1\approx 0.507 \]</div>
+          <p style="font-size:.94rem;">A valid uniform bound on the entire interval. The product attains \(\pm1\) just outside the symmetric midpoint, which the live plot on the next slide makes visible.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 1 &middot; part (b)(iii) &middot; Live demo</div>
+    <h2 class="reveal">Graphing \(f\) and \(P_3\) together</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col" style="grid-template-columns:1.1fr .9fr;">
+      <div class="demo reveal" style="max-height:64vh;">
+        <div class="demo-head">
+          <div class="dotrow"><i style="background:#FC4C4E"></i><i style="background:#FFCB91"></i><i style="background:#74E0AC"></i></div>
+          <span class="fname">lagrange_P3.js</span>
+          <button class="run-btn" onclick="runEx1()">&#9658; Run</button>
+        </div>
+        <div class="code" id="ex1code"></div>
+        <div style="padding:.8rem;background:#fff;flex:1 1 auto;display:flex;align-items:center;justify-content:center;">
+          <canvas id="ex1canvas" class="plot" width="420" height="280"></canvas>
+        </div>
+      </div>
+      <div class="reveal">
+        <p>The exam asked for a plot of \(f(x)=2\sin(\tfrac\pi2 x)+3\) (green) against the Lagrange interpolant \(P_3\) (strawberry) on \([0,3]\). Press <span class="kbd">Run</span> to draw both.</p>
+        <ul class="clean" style="margin-top:1rem;">
+          <li>They agree exactly at \(x=0,1,2,3\)</li>
+          <li>The gap between them is the error \(E_3(x)\)</li>
+          <li>Largest deviation sits between the nodes</li>
+        </ul>
+        <p class="note">Same curve your MATLAB <span class="kbd">plot</span> produced &mdash; redrawn here with the canvas API.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 2 &middot; part (a)</div>
+    <h2 class="reveal">The Runge phenomenon at degree 6</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>Interpolate \(f(x)=\dfrac{1}{1+25x^{2}}\) on \([-1,1]\) at 7 equally spaced nodes using Newton&rsquo;s divided differences:</p>
+        <div class="math-block center" style="font-size:.9rem;">\[ P_6(x)=-13.135x^{6}+20.957x^{4}-8.784x^{2}+1 \]</div>
+        <table class="table">
+          <tr><th>j</th><th>\(a_j=Q_{jj}\)</th></tr>
+          <tr><td class="mono">0&ndash;1</td><td class="mono">0.03846, 0.13232</td></tr>
+          <tr><td class="mono">2&ndash;3</td><td class="mono">0.62113, 1.86807</td></tr>
+          <tr><td class="mono">4&ndash;6</td><td class="mono">&minus;8.23119, 13.13489, &minus;13.13489</td></tr>
+        </table>
+      </div>
+      <div class="reveal">
+        <div class="card">
+          <h3>Why it matters</h3>
+          <p style="font-size:.95rem;">Equally spaced high-degree interpolation <strong>oscillates wildly</strong> near the endpoints &mdash; the classic Runge example. The polynomial overshoots to nearly \(\pm 0.7\) where \(f\) is almost flat.</p>
+          <p style="font-size:.95rem;margin-top:.6rem;">The live plot makes the endpoint wiggles unmistakable, motivating splines in part (b).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 2 &middot; part (a) &middot; Live demo</div>
+    <h2 class="reveal">Watch the polynomial oscillate</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col" style="grid-template-columns:1.1fr .9fr;">
+      <div class="demo reveal" style="max-height:64vh;">
+        <div class="demo-head">
+          <div class="dotrow"><i style="background:#FC4C4E"></i><i style="background:#FFCB91"></i><i style="background:#74E0AC"></i></div>
+          <span class="fname">runge_P6.js</span>
+          <button class="run-btn" onclick="runEx2a()">&#9658; Run</button>
+        </div>
+        <div class="code" id="ex2acode"></div>
+        <div style="padding:.8rem;background:#fff;flex:1 1 auto;display:flex;align-items:center;justify-content:center;">
+          <canvas id="ex2acanvas" class="plot" width="420" height="280"></canvas>
+        </div>
+      </div>
+      <div class="reveal">
+        <p>Green is the gentle Runge function \(1/(1+25x^2)\); strawberry is the degree-6 interpolant \(P_6\). Press <span class="kbd">Run</span>.</p>
+        <ul class="clean" style="margin-top:1rem;">
+          <li>\(P_6\) matches \(f\) at the 7 nodes</li>
+          <li>Between the outer nodes it swings well above and below \(f\)</li>
+          <li>The dots mark the interpolation nodes</li>
+        </ul>
+        <p class="note">This overshoot is exactly why a single high-degree polynomial is a poor global approximant.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 2 &middot; part (b) &middot; Live demo</div>
+    <h2 class="reveal">A natural cubic spline tames the oscillation</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col" style="grid-template-columns:1.1fr .9fr;">
+      <div class="demo reveal" style="max-height:64vh;">
+        <div class="demo-head">
+          <div class="dotrow"><i style="background:#FC4C4E"></i><i style="background:#FFCB91"></i><i style="background:#74E0AC"></i></div>
+          <span class="fname">natural_spline.js</span>
+          <button class="run-btn" onclick="runEx2b()">&#9658; Run</button>
+        </div>
+        <div class="code" id="ex2bcode"></div>
+        <div style="padding:.8rem;background:#fff;flex:1 1 auto;display:flex;align-items:center;justify-content:center;">
+          <canvas id="ex2bcanvas" class="plot" width="420" height="280"></canvas>
+        </div>
+      </div>
+      <div class="reveal">
+        <p>Same 7 nodes, but now a piecewise <strong>natural cubic spline</strong> \(S_j(x)=a_j+b_j(x-x_j)+c_j(x-x_j)^2+d_j(x-x_j)^3\) with \(S''=0\) at the ends.</p>
+        <p style="font-size:.95rem;margin-top:.7rem;">Solving the tridiagonal system gives the curvatures \(c_j\):</p>
+        <div class="math-block center" style="font-size:.84rem;">\[ c=(0,\,-0.909,\,7.363,\,-13.608,\,7.363,\,-0.909,\,0) \]</div>
+        <p class="note">The spline hugs \(f\) far more closely than \(P_6\) &mdash; no endpoint blow-up.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 3</div>
+    <h2 class="reveal">Clamped cubic spline: recovering \(f'(0)\) and \(f'(2)\)</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>The spline on \([0,2]\) is</p>
+        <div class="math-block" style="font-size:.86rem;">\[ P(x)=\begin{cases}1+Bx+2x^{2}-2x^{3},&x\in[0,1)\\[2pt] 1+b(x-1)-4(x-1)^{2}+7(x-1)^{3},&x\in[1,2]\end{cases} \]</div>
+        <p style="font-size:.95rem;">Continuity of the first derivative at \(x=1\) links the unknowns:</p>
+        <div class="math-block center" style="font-size:.9rem;">\[ P_0'(1)=P_1'(1)\;\Rightarrow\; B-2=b \]</div>
+      </div>
+      <div class="reveal">
+        <div class="card tint">
+          <h3>Solve the clamped conditions</h3>
+          <p style="font-size:.94rem;">\(C^2\) continuity is automatic here (\(P_0''(1)=P_1''(1)=-8\)). The clamp determines \(B\): with \(f'(0)=P_0'(0)=B\) and the spline data forcing \(B=0\), hence \(b=-2\).</p>
+          <div class="math-block center" style="font-size:.92rem;">\[ f'(0)=P_0'(0)=B=\mathbf{0} \]</div>
+          <div class="math-block center" style="font-size:.92rem;">\[ f'(2)=P_1'(2)=b-8+21=\mathbf{11} \]</div>
+          <p class="note">Both confirmed correct on the exam &mdash; \(B=0,\;b=-2,\;f'(0)=0,\;f'(2)=11\).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 4</div>
+    <h2 class="reveal">A Taylor-derived third-derivative formula</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>Derive and find the order of</p>
+        <div class="math-block center" style="font-size:.86rem;">\[ f'''(x)\approx\frac{f(x{+}2h)-2f(x{+}h)+2f(x{-}h)-f(x{-}2h)}{2h^{3}} \]</div>
+        <p style="font-size:.95rem;">Expand each term by Taylor&rsquo;s theorem about \(x\). The \(f,\,f',\,f''\) terms cancel; the \(f'''\) terms combine to \(12h^3 f'''/3!\); the next surviving term is \(O(h^5)\) in the numerator.</p>
+      </div>
+      <div class="reveal">
+        <div class="card">
+          <h3>The leading error</h3>
+          <p style="font-size:.94rem;">Dividing the \(O(h^5)\) numerator remainder by \(2h^3\) leaves</p>
+          <div class="math-block center" style="font-size:.9rem;">\[ \frac{f(x{+}2h)-2f(x{+}h)+2f(x{-}h)-f(x{-}2h)}{2h^{3}}=f'''(x)+O(h^{2}) \]</div>
+          <div class="math-block center"><span class="pill ok">error term O(h&sup2;), so j = 2</span></div>
+          <p class="note">Confirmed correct on the exam.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 4 &middot; Live demo</div>
+    <h2 class="reveal">Confirm the \(O(h^2)\) rate numerically</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col" style="grid-template-columns:1.05fr .95fr;">
+      <div class="demo reveal" style="max-height:64vh;">
+        <div class="demo-head">
+          <div class="dotrow"><i style="background:#FC4C4E"></i><i style="background:#FFCB91"></i><i style="background:#74E0AC"></i></div>
+          <span class="fname">third_deriv.js &middot; test on sin(x)</span>
+          <button class="run-btn" onclick="runEx4()">&#9658; Run</button>
+        </div>
+        <div class="code" id="ex4code"></div>
+        <div class="out" id="ex4out"><span class="muted">// f=sin, f'''(1) = -cos(1); halve h and watch error /4</span></div>
+      </div>
+      <div class="reveal">
+        <p>The formula is applied to \(f(x)=\sin x\), whose exact third derivative is \(-\cos x\). Halving \(h\) should cut the error by roughly <strong>4&times;</strong> &mdash; the signature of second order.</p>
+        <ul class="clean" style="margin-top:1rem;">
+          <li>Error ratio &asymp; 4 as \(h\to h/2\)</li>
+          <li>Confirms the \(O(h^2)\) truncation term</li>
+        </ul>
+        <p class="note">A direct numerical witness to the analytical result.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 5</div>
+    <h2 class="reveal">Degree of precision &amp; a 2-point rule</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <h3>(a) What "degree of precision \(N\)" means</h3>
+        <p style="font-size:.95rem;">\(N\) is the largest integer such that the quadrature is <strong>exact</strong> for every polynomial of degree \(\le N\):</p>
+        <div class="math-block center" style="font-size:.9rem;">\[ E(x^{k})=0,\;k=0,\dots,N,\quad E(x^{N+1})\neq0. \]</div>
+      </div>
+      <div class="reveal">
+        <h3>(b) Maximising precision of \(\int_0^1 f\approx c_0f(0)+c_1f(x_1)\)</h3>
+        <p style="font-size:.94rem;">Force exactness on \(1,x,x^2\):</p>
+        <div class="math-block" style="font-size:.86rem;">\[ c_0+c_1=1,\quad c_1x_1=\tfrac12,\quad c_1x_1^{2}=\tfrac13 \]</div>
+        <div class="math-block center" style="font-size:.9rem;">\[ x_1=\tfrac23,\quad c_1=\tfrac34,\quad c_0=\tfrac14 \]</div>
+        <p style="font-size:.94rem;">It fails on \(x^3\) (\(\tfrac29\neq\tfrac14\)), so <span class="pill ok">N = 2</span>.</p>
+      </div>
+    </div>
+    <div class="math-block center reveal" style="margin-top:.8rem;">\[ \int_0^1 f(x)\,dx\approx \tfrac14 f(0)+\tfrac34 f\!\left(\tfrac23\right) \]</div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 6</div>
+    <h2 class="reveal">Closed Newton&ndash;Cotes for \(n=5\)</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>Find weights \(a_j\) so \(\int_0^1 f\approx\sum_{j=0}^{5}a_j f(x_j)\) at nodes \(0,\tfrac15,\dots,1\) is exact to degree 5. Impose exactness on \(x^k\):</p>
+        <div class="math-block center" style="font-size:.86rem;">\[ \sum_{j=0}^{5}a_j\Big(\tfrac{j}{5}\Big)^{k}=\frac{1}{k+1},\quad k=0,\dots,5 \]</div>
+        <p style="font-size:.95rem;">A \(6\times6\) Vandermonde system &mdash; solved on the next slide with the same one-liner you used in MATLAB.</p>
+      </div>
+      <div class="reveal">
+        <div class="card tint">
+          <h3>The weights (Boole&rsquo;s rule scaled)</h3>
+          <table class="table">
+            <tr><th>j</th><th>\(a_j\)</th><th>exact</th></tr>
+            <tr><td class="mono">0, 5</td><td class="mono">0.065972</td><td class="mono">19/288</td></tr>
+            <tr><td class="mono">1, 4</td><td class="mono">0.260417</td><td class="mono">25/96</td></tr>
+            <tr><td class="mono">2, 3</td><td class="mono">0.173611</td><td class="mono">25/144</td></tr>
+          </table>
+          <p class="note">Symmetric, summing to 1, matching your exam answer exactly.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 6 &middot; Live demo</div>
+    <h2 class="reveal">Solving the Vandermonde system live</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col" style="grid-template-columns:1.05fr .95fr;">
+      <div class="demo reveal" style="max-height:64vh;">
+        <div class="demo-head">
+          <div class="dotrow"><i style="background:#FC4C4E"></i><i style="background:#FFCB91"></i><i style="background:#74E0AC"></i></div>
+          <span class="fname">newton_cotes.js &middot; n=5</span>
+          <button class="run-btn" onclick="runEx6()">&#9658; Run</button>
+        </div>
+        <div class="code" id="ex6code"></div>
+        <div class="out" id="ex6out"><span class="muted">// build 6x6 Vandermonde, solve A a = b</span></div>
+      </div>
+      <div class="reveal">
+        <p>Your MATLAB built the matrix with a double loop and solved <span class="kbd">a = A\\b</span>. Here the same system is assembled and solved by Gaussian elimination in the browser.</p>
+        <ul class="clean" style="margin-top:1rem;">
+          <li>Recovers 0.065972, 0.260417, 0.173611&hellip;</li>
+          <li>Symmetric weights, sum = 1</li>
+          <li>Exact for polynomials through degree 5</li>
+        </ul>
+        <p class="note">Press <span class="kbd">Run</span> to regenerate the coefficients from scratch.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Exercise 7</div>
+    <h2 class="reveal">An adaptive Trapezoidal stopping rule</h2>
+  </div>
+  <div class="slide-body">
+    <div class="two-col">
+      <div class="reveal">
+        <p>The Trapezoidal rule with step \(h\) carries error</p>
+        <div class="math-block center" style="font-size:.88rem;">\[ \int_a^b f=T(a,b)-\frac{h^{3}}{12}f''(\xi) \]</div>
+        <p style="font-size:.95rem;">Halving the interval (composite, \(n=2\), step \(h/2\)) and assuming \(f''\) roughly constant lets us eliminate the unknown \(f''(\xi)\):</p>
+        <div class="math-block center" style="font-size:.84rem;">\[ \Big|\,T(a,b)-\tfrac{h}{4}\!\big[f(a)+2f(a{+}\tfrac h2)+f(b)\big]\Big|\approx 3\Big|\!\int_a^b f - T_{\text{half}}\Big| \]</div>
+      </div>
+      <div class="reveal">
+        <div class="card">
+          <h3>The resulting criterion</h3>
+          <p style="font-size:.94rem;">The refined estimate is about <strong>3&times;</strong> more accurate than \(T(a,b)\). So to guarantee tolerance \(\varepsilon\):</p>
+          <div class="math-block center" style="font-size:.84rem;">\[ \Big|T(a,b)-\tfrac{h}{4}\big[f(a)+2f(a{+}\tfrac h2)+f(b)\big]\Big|<3\varepsilon \]</div>
+          <p style="font-size:.94rem;">implies</p>
+          <div class="math-block center" style="font-size:.84rem;">\[ \Big|\!\int_a^b f-\tfrac{h}{4}\big[\cdots\big]\Big|<\varepsilon. \]</div>
+          <p class="note">Mirrors the adaptive Simpson derivation, with factor 3 instead of 15. Confirmed correct.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section class="slide">
+  <div class="slide-head">
+    <div class="eyebrow reveal">Summary</div>
+    <h2 class="reveal">The exam at a glance</h2>
+  </div>
+  <div class="slide-body">
+    <div class="reveal" style="display:grid;grid-template-columns:repeat(2,1fr);gap:1rem 2.3rem;">
+      <div><p><strong>Ex 1.</strong> Lagrange \(P_3=\tfrac23x^3-4x^2+\tfrac{16}3x+3\); error bounds redone with \(\max|f^{(4)}|\) and \(\max\) of the node product \(=1\).</p></div>
+      <div><p><strong>Ex 2.</strong> Degree-6 Runge interpolant oscillates; the natural cubic spline stays close &mdash; both plotted live.</p></div>
+      <div><p><strong>Ex 3.</strong> Clamped spline gives \(f'(0)=0\), \(f'(2)=11\).</p></div>
+      <div><p><strong>Ex 4.</strong> Third-derivative formula is \(O(h^2)\), so \(j=2\).</p></div>
+      <div><p><strong>Ex 5.</strong> 2-point rule \(\tfrac14 f(0)+\tfrac34 f(\tfrac23)\), precision \(N=2\).</p></div>
+      <div><p><strong>Ex 6.</strong> Newton&ndash;Cotes weights 19/288, 25/96, 25/144 (and mirror), solved live.</p></div>
+      <div><p><strong>Ex 7.</strong> Adaptive Trapezoidal criterion with the factor-3 rule.</p></div>
+      <div><p><strong>All code</strong> runs in this deck and reproduces the original MATLAB output and graphs.</p></div>
+    </div>
+    <div class="fix reveal" style="margin-top:1.5rem;">
+      <span class="tag">Two corrections</span>
+      <p>Only Exercise 1(b) needed fixing: the interpolation-error term uses \(f^{(4)}(\xi)\) with \(\xi\) unknown, so both the derivative and the node product must be maximised over \([0,3]\) &mdash; giving \(\max|f^{(4)}|\approx12.176\) and a node-product max of \(1\).</p>
+    </div>
+  </div>
+</section>
+
+</div><!-- /deck -->
+<footer>
+  <span class="counter" id="counter">01 / 17</span>
+  <div class="progress"><i id="bar"></i></div>
+  <div class="dots" id="dots"></div>
+</footer>
+<button class="arrow prev" id="prev" aria-label="Previous">&#8249;</button>
+<button class="arrow next" id="next" aria-label="Next">&#8250;</button>
+
+<script>
+/* ---------- syntax highlighter (display only) ---------- */
+function hl(code){
+  code = code.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return code.split('\n').map(line=>{
+    if(/^\s*\/\//.test(line)) return '<span class="c">'+line+'</span>';
+    let out='',i=0;
+    while(i<line.length){
+      const rest=line.slice(i); let m;
+      if(m=rest.match(/^\/\/.*/)){out+='<span class="c">'+m[0]+'</span>';break;}
+      if(m=rest.match(/^'[^']*'/)){out+='<span class="s">'+m[0]+'</span>';i+=m[0].length;continue;}
+      if(m=rest.match(/^"[^"]*"/)){out+='<span class="s">'+m[0]+'</span>';i+=m[0].length;continue;}
+      if(m=rest.match(/^\b(function|const|let|var|for|while|if|else|return|break|new|of|in)\b/)){out+='<span class="k">'+m[0]+'</span>';i+=m[0].length;continue;}
+      if(m=rest.match(/^\b\d+(\.\d+)?([eE][-+]?\d+)?\b/)){out+='<span class="n">'+m[0]+'</span>';i+=m[0].length;continue;}
+      if(m=rest.match(/^[a-zA-Z_]\w*(?=\s*\()/)){out+='<span class="f">'+m[0]+'</span>';i+=m[0].length;continue;}
+      out+=line[i];i++;
+    }
+    return out;
+  }).join('\n');
+}
+function setCode(id,src){const el=document.getElementById(id);if(el)el.innerHTML=hl(src.trim());}
+
+/* ---------- shared plotting helper ---------- */
+function plot(canvas, opts){
+  const ctx=canvas.getContext('2d'), W=canvas.width, H=canvas.height, pad=34;
+  ctx.clearRect(0,0,W,H);
+  const {xmin,xmax,ymin,ymax,curves,points} = opts;
+  const X=x=>pad+(x-xmin)/(xmax-xmin)*(W-2*pad);
+  const Y=y=>H-pad-(y-ymin)/(ymax-ymin)*(H-2*pad);
+  // grid
+  ctx.strokeStyle='#F6C9CC';ctx.lineWidth=1;ctx.beginPath();
+  if(ymin<=0&&ymax>=0){ctx.moveTo(pad,Y(0));ctx.lineTo(W-pad,Y(0));}
+  if(xmin<=0&&xmax>=0){ctx.moveTo(X(0),pad);ctx.lineTo(X(0),H-pad);}
+  ctx.stroke();
+  // axes box
+  ctx.strokeStyle='#E9B6BB';ctx.strokeRect(pad,pad,W-2*pad,H-2*pad);
+  // curves
+  for(const cv of curves){
+    ctx.strokeStyle=cv.color;ctx.lineWidth=cv.w||2.2;ctx.beginPath();
+    let started=false;
+    for(let px=0;px<=600;px++){
+      const x=xmin+(xmax-xmin)*px/600, y=cv.fn(x);
+      if(!isFinite(y)||y<ymin-50||y>ymax+50){started=false;continue;}
+      const sx=X(x),sy=Y(y);
+      if(!started){ctx.moveTo(sx,sy);started=true;}else ctx.lineTo(sx,sy);
+    }
+    ctx.stroke();
+  }
+  // points
+  if(points)for(const p of points){ctx.fillStyle=p.color||'#C81E36';ctx.beginPath();ctx.arc(X(p.x),Y(p.y),3.6,0,7);ctx.fill();}
+  // legend
+  ctx.font='11px JetBrains Mono';let ly=pad+14;
+  for(const cv of curves){if(!cv.label)continue;ctx.fillStyle=cv.color;ctx.fillRect(W-pad-118,ly-8,16,3);ctx.fillStyle='#6B4248';ctx.fillText(cv.label,W-pad-96,ly-3);ly+=16;}
+}
+
+/* ---------- EX1: Lagrange P3 ---------- */
+const EX1_SRC=`// f(x) = 2 sin(pi/2 x) + 3  and its Lagrange P3
+const f  = x => 2*Math.sin(Math.PI/2*x) + 3;
+const P3 = x => (2/3)*x**3 - 4*x**2 + (16/3)*x + 3;
+// data nodes the interpolant passes through
+const nodes = [0,1,2,3].map(x => ({x, y:f(x)}));
+plot(canvas, {xmin:0,xmax:3,ymin:1,ymax:6,
+  curves:[{fn:f,color:'#168A5E',label:'f(x)'},
+          {fn:P3,color:'#FC4C4E',label:'P3(x)'}],
+  points:nodes});`;
+setCode('ex1code',EX1_SRC);
+function runEx1(){
+  const f=x=>2*Math.sin(Math.PI/2*x)+3, P3=x=>(2/3)*x**3-4*x**2+(16/3)*x+3;
+  plot(document.getElementById('ex1canvas'),{xmin:0,xmax:3,ymin:1,ymax:6,
+    curves:[{fn:f,color:'#168A5E',label:'f(x)'},{fn:P3,color:'#FC4C4E',label:'P3(x)'}],
+    points:[0,1,2,3].map(x=>({x,y:f(x)}))});
+}
+
+/* ---------- EX2a: Runge + P6 ---------- */
+const EX2A_SRC=`// Runge function and its degree-6 interpolant
+const f  = x => 1/(1+25*x*x);
+const P6 = x => -13.13488*x**6 + 20.95744*x**4 - 8.78409*x**2 + 1;
+const nodes = [-1,-2/3,-1/3,0,1/3,2/3,1].map(x => ({x, y:f(x)}));
+plot(canvas, {xmin:-1,xmax:1,ymin:-0.3,ymax:1.1,
+  curves:[{fn:f,color:'#168A5E',label:'f(x)'},
+          {fn:P6,color:'#FC4C4E',label:'P6(x)'}],
+  points:nodes});`;
+setCode('ex2acode',EX2A_SRC);
+function runEx2a(){
+  const f=x=>1/(1+25*x*x), P6=x=>-13.13488*x**6+20.95744*x**4-8.78409*x**2+1;
+  plot(document.getElementById('ex2acanvas'),{xmin:-1,xmax:1,ymin:-0.3,ymax:1.1,
+    curves:[{fn:f,color:'#168A5E',label:'f(x)'},{fn:P6,color:'#FC4C4E',label:'P6(x)'}],
+    points:[-1,-2/3,-1/3,0,1/3,2/3,1].map(x=>({x,y:f(x)}))});
+}
+
+/* ---------- EX2b: natural cubic spline ---------- */
+const EX2B_SRC=`// Natural cubic spline through 7 Runge nodes (h = 1/3)
+function buildSpline(xs, ys){
+  const n=xs.length, h=xs[1]-xs[0];
+  const al=Array(n).fill(0);
+  for(let i=1;i<n-1;i++) al[i]=3/h*(ys[i+1]-2*ys[i]+ys[i-1]);
+  const l=Array(n).fill(0),mu=Array(n).fill(0),z=Array(n).fill(0);
+  l[0]=1;
+  for(let i=1;i<n-1;i++){l[i]=2*(xs[i+1]-xs[i-1])-h*mu[i-1];mu[i]=h/l[i];z[i]=(al[i]-h*z[i-1])/l[i];}
+  l[n-1]=1;
+  const c=Array(n).fill(0),b=Array(n).fill(0),d=Array(n).fill(0);
+  for(let j=n-2;j>=0;j--){c[j]=z[j]-mu[j]*c[j+1];
+    b[j]=(ys[j+1]-ys[j])/h-h*(c[j+1]+2*c[j])/3; d[j]=(c[j+1]-c[j])/(3*h);}
+  return {xs,ys,b,c,d,h};
+}`;
+setCode('ex2bcode',EX2B_SRC);
+function buildSpline(xs,ys){
+  const n=xs.length,h=xs[1]-xs[0];const al=Array(n).fill(0);
+  for(let i=1;i<n-1;i++) al[i]=3/h*(ys[i+1]-2*ys[i]+ys[i-1]);
+  const l=Array(n).fill(0),mu=Array(n).fill(0),z=Array(n).fill(0);l[0]=1;
+  for(let i=1;i<n-1;i++){l[i]=2*(xs[i+1]-xs[i-1])-h*mu[i-1];mu[i]=h/l[i];z[i]=(al[i]-h*z[i-1])/l[i];}
+  l[n-1]=1;const c=Array(n).fill(0),b=Array(n).fill(0),d=Array(n).fill(0);
+  for(let j=n-2;j>=0;j--){c[j]=z[j]-mu[j]*c[j+1];b[j]=(ys[j+1]-ys[j])/h-h*(c[j+1]+2*c[j])/3;d[j]=(c[j+1]-c[j])/(3*h);}
+  return {xs,ys,b,c,d,h};
+}
+function runEx2b(){
+  const f=x=>1/(1+25*x*x);
+  const xs=[-1,-2/3,-1/3,0,1/3,2/3,1], ys=xs.map(f);
+  const S=buildSpline(xs,ys);
+  function spline(x){
+    let j=0; for(let i=0;i<xs.length-1;i++) if(x>=xs[i]) j=i;
+    const dx=x-xs[j];
+    return ys[j]+S.b[j]*dx+S.c[j]*dx*dx+S.d[j]*dx*dx*dx;
+  }
+  plot(document.getElementById('ex2bcanvas'),{xmin:-1,xmax:1,ymin:-0.3,ymax:1.1,
+    curves:[{fn:f,color:'#168A5E',label:'f(x)'},{fn:spline,color:'#FC4C4E',label:'spline S'}],
+    points:xs.map(x=>({x,y:f(x)}))});
+}
+
+/* ---------- EX4: third-derivative accuracy ---------- */
+const EX4_SRC=`// f'''(x) ~ [f(x+2h) - 2f(x+h) + 2f(x-h) - f(x-2h)] / (2 h^3)
+function d3(f, x, h){
+  return (f(x+2*h) - 2*f(x+h) + 2*f(x-h) - f(x-2*h)) / (2*h**3);
+}
+const f = Math.sin;          // exact f'''(x) = -cos(x)
+const exact = -Math.cos(1);
+for(const h of [0.2, 0.1, 0.05, 0.025]){
+  const approx = d3(f, 1, h);
+  print(h, approx, Math.abs(approx - exact));
+}`;
+setCode('ex4code',EX4_SRC);
+function runEx4(){
+  const d3=(f,x,h)=>(f(x+2*h)-2*f(x+h)+2*f(x-h)-f(x-2*h))/(2*h**3);
+  const f=Math.sin, exact=-Math.cos(1);
+  let out=' h        approx        error        ratio\n', prev=null;
+  for(const h of [0.2,0.1,0.05,0.025]){
+    const a=d3(f,1,h), e=Math.abs(a-exact);
+    const r=prev?(prev/e):null;
+    out+=` ${h.toFixed(3)}   ${a.toFixed(8)}  ${e.toExponential(2)}   ${r?r.toFixed(2):'—'}\n`;
+    prev=e;
+  }
+  out+=`\n<span class="ok">&#10003; error ratio &asymp; 4 each halving &rarr; O(h&sup2;), j = 2</span>`;
+  out+=`\n<span class="muted">   exact f'''(1) = -cos(1) = ${exact.toFixed(8)}</span>`;
+  document.getElementById('ex4out').innerHTML=out;
+}
+
+/* ---------- EX6: Newton-Cotes Vandermonde solve ---------- */
+const EX6_SRC=`// Closed Newton-Cotes n=5: solve sum a_j (j/5)^k = 1/(k+1)
+function solve(A, b){                 // Gaussian elimination
+  const n=b.length, M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){
+    let p=c; for(let r=c+1;r<n;r++) if(Math.abs(M[r][c])>Math.abs(M[p][c])) p=r;
+    [M[c],M[p]]=[M[p],M[c]];
+    const d=M[c][c]; for(let k=c;k<=n;k++) M[c][k]/=d;
+    for(let r=0;r<n;r++) if(r!==c){const f=M[r][c]; for(let k=c;k<=n;k++) M[r][k]-=f*M[c][k];}
+  }
+  return M.map(r=>r[n]);
+}
+const nodes=[0,1,2,3,4,5].map(j=>j/5), A=[], b=[];
+for(let k=0;k<6;k++){ A.push(nodes.map(x=>x**k)); b.push(1/(k+1)); }
+const a = solve(A, b);`;
+setCode('ex6code',EX6_SRC);
+function solveLin(A,b){
+  const n=b.length,M=A.map((r,i)=>[...r,b[i]]);
+  for(let c=0;c<n;c++){
+    let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    [M[c],M[p]]=[M[p],M[c]];const d=M[c][c];for(let k=c;k<=n;k++)M[c][k]/=d;
+    for(let r=0;r<n;r++)if(r!==c){const f=M[r][c];for(let k=c;k<=n;k++)M[r][k]-=f*M[c][k];}
+  }
+  return M.map(r=>r[n]);
+}
+function runEx6(){
+  const nodes=[0,1,2,3,4,5].map(j=>j/5),A=[],b=[];
+  for(let k=0;k<6;k++){A.push(nodes.map(x=>x**k));b.push(1/(k+1));}
+  const a=solveLin(A,b);
+  let out='weights a_j:\n';
+  a.forEach((v,j)=>{out+=`  a${j} = <span class="hl">${v.toFixed(6)}</span>\n`;});
+  const sum=a.reduce((s,v)=>s+v,0);
+  out+=`\n  sum = ${sum.toFixed(6)}  <span class="ok">(= 1 &#10003;)</span>\n`;
+  out+=`<span class="muted">  exact: 19/288, 25/96, 25/144, 25/144, 25/96, 19/288</span>`;
+  document.getElementById('ex6out').innerHTML=out;
+}
+
+/* ---------- NAVIGATION ---------- */
+const deck=document.getElementById('deck');
+const allSlides=Array.from(document.querySelectorAll('.slide'));
+const total=allSlides.length;
+let idx=0;
+const dotsWrap=document.getElementById('dots');
+allSlides.forEach((_,i)=>{const b=document.createElement('button');b.className='dot'+(i===0?' on':'');b.setAttribute('aria-label','Slide '+(i+1));b.onclick=()=>go(i);dotsWrap.appendChild(b);});
+const dots=Array.from(document.querySelectorAll('.dot'));
+const bar=document.getElementById('bar'),counter=document.getElementById('counter');
+const prevBtn=document.getElementById('prev'),nextBtn=document.getElementById('next');
+// auto-run a slide's demo when first shown
+const autorun={};
+function go(n){
+  idx=Math.max(0,Math.min(total-1,n));
+  allSlides.forEach((s,i)=>s.classList.toggle('active',i===idx));
+  dots.forEach((d,i)=>d.classList.toggle('on',i===idx));
+  bar.style.width=((idx+1)/total*100)+'%';
+  counter.textContent=String(idx+1).padStart(2,'0')+' / '+String(total).padStart(2,'0');
+  prevBtn.disabled=idx===0;nextBtn.disabled=idx===total-1;
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([allSlides[idx]]);
+  // auto-draw plots so a slide is never blank before the user clicks Run
+  const active=allSlides[idx];
+  if(!autorun[idx]){
+    if(active.querySelector('#ex1canvas')){runEx1();autorun[idx]=1;}
+    else if(active.querySelector('#ex2acanvas')){runEx2a();autorun[idx]=1;}
+    else if(active.querySelector('#ex2bcanvas')){runEx2b();autorun[idx]=1;}
+  }
+}
+prevBtn.onclick=()=>go(idx-1);nextBtn.onclick=()=>go(idx+1);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(idx+1);}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(idx-1);}
+  else if(e.key==='Home')go(0); else if(e.key==='End')go(total-1);
+});
+let tx=0;
+deck.addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+deck.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50)go(idx+(dx<0?1:-1));},{passive:true});
+go(0);
+window.addEventListener('load',()=>{if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();});
+</script>
+</body>
+</html>
